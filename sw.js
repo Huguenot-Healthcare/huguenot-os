@@ -11,7 +11,7 @@
      Edge and Firefox skip the pop-up because the in-app bell and pop-ups show it; Safari (iPhone, iPad, Mac)
      always shows it, because Safari turns push off for sites that receive a push without showing one.
    Bump VERSION whenever this file or the PRECACHE list changes. The page then shows "New version ready". */
-const VERSION = 'v2-2026-12-10';
+const VERSION = 'v3-2026-12-13';
 const SHELL = 'hhos-shell-' + VERSION;
 const STATIC = 'hhos-static-' + VERSION;
 const PRECACHE = [

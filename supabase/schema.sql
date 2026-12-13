@@ -342,11 +342,14 @@ create policy "team files read"   on storage.objects for select to authenticated
   bucket_id = 'files' and public.is_member() and (name not like 'chat/%' or public.chat_visible(split_part(name, '/', 2))));
 create policy "team files write"  on storage.objects for insert to authenticated with check (bucket_id = 'files' and public.can_write());
 -- A file is removed by whoever uploaded it or an admin. Task files (tasks/<taskId>/...) may also be removed
--- by anyone once their task is deleted, so the task's files go with it.
+-- by anyone once their task is deleted, so the task's files go with it. Docs files likewise once no doc uses them.
 create policy "team files delete" on storage.objects for delete to authenticated using (
   bucket_id = 'files' and public.can_write() and (
     owner_id = auth.uid()::text or public.is_admin()
     or (name like 'tasks/%' and not exists (select 1 from public.records r where r.coll = 'tasks' and r.id = split_part(name, '/', 2)))
+    -- Docs & files: once no doc points at a stored file (deleted or replaced), whoever may edit docs may remove it.
+    or (name not like 'tasks/%' and name not like 'chat/%'
+        and not exists (select 1 from public.records r where r.coll = 'docs' and r.data ->> 'path' = name))
   )
 );
 

@@ -352,6 +352,10 @@
     'Untitled': '제목 없음',
     'Saving…': '저장 중…',
     'Page details': '페이지 정보',
+    // Docs & files: edit and delete (13 Dec 2026)
+    'Copy text': '텍스트 복사', 'Docs': '문서',
+    'Edit file': '파일 편집', 'Edit link': '링크 편집', 'Current file': '현재 파일', 'Replace file': '파일 바꾸기', 'Actions': '작업 메뉴',
+    'Optional. The old file is deleted once the new one is saved.': '선택 사항입니다. 새 파일이 저장되면 이전 파일은 삭제됩니다.',
     'Starts': '시작',
     'Up next for you': '다음 할 일',
     'What payment terms do clinics have? Do they differ by clinic? (Current default: end of next month)': '의원의 결제 조건은 어떻게 되나요? 의원마다 다른가요? (현재 기본값: 익월 말)',
