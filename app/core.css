@@ -328,6 +328,18 @@ table.tbl td.num, table.tbl th.num { text-align: right; font-variant-numeric: ta
 .trow:hover { background: var(--panel2); }
 .trow .t { flex: 1 1 220px; }
 .trow.done .t { text-decoration: line-through; color: var(--muted); }
+.trow.done .prio, .trow.done .meta { opacity: .55; }
+/* "Show completed" toggle (ui.doneToggle): a visible on/off pill, never a dropdown */
+.done-tg { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--line); background: var(--panel); color: var(--muted); border-radius: 999px; padding: 3px 11px 3px 9px; min-height: 30px; font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.done-tg:hover { color: var(--ink); border-color: var(--muted); }
+.done-tg .done-tg-box { width: 12px; height: 12px; border: 1.5px solid currentColor; border-radius: 3px; flex: none; position: relative; }
+.done-tg[aria-pressed=true] { color: var(--ink); border-color: var(--ok); background: color-mix(in srgb, var(--ok) 8%, var(--panel)); }
+.done-tg[aria-pressed=true] .done-tg-box { background: var(--ok); border-color: var(--ok); }
+.done-tg[aria-pressed=true] .done-tg-box::after { content: ""; position: absolute; left: 3px; top: 0px; width: 3px; height: 6px; border: solid #fff; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.done-tg .n { font-variant-numeric: tabular-nums; color: var(--muted); }
+.card-head:has(.done-tg) { flex-wrap: wrap; row-gap: 8px; }
+@media (max-width: 700px) { .card-head .done-tg { order: 9; } }
+.done-sub { font-size: 12px; color: var(--muted); margin: 12px 8px 2px; font-weight: 600; }
 .trow .meta { margin-left: auto; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
 .trow .meta .pill:not(.ok):not(.warn):not(.bad):not(.info):not(.accent):not(.violet) { background: none; border: 0; padding: 0; color: var(--muted); }
 .due { font-size: 12px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }

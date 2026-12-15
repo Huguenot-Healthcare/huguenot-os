@@ -152,6 +152,10 @@
 .cal-page .cal-it .cal-tm{display:inline;padding:0;border:0;grid-template-columns:none;color:var(--muted);font-variant-numeric:tabular-nums;flex:none}
 .cal-page .cal-it .cal-box{width:9px;height:9px;border:1.5px solid var(--muted);border-radius:2px;flex:none}
 .cal-page .cal-it.over .cal-box{border-color:var(--bad)}
+.cal-page .cal-it.done .cal-t,.cal-page .cal-it.done .cal-tm{text-decoration:line-through;color:var(--muted)}
+.cal-page .cal-it.done .cal-box,.cal-page .cal-blk.done .cal-box{background:var(--ok);border-color:var(--ok)}
+.cal-page .cal-blk.task.done{opacity:.6}
+.cal-page .cal-blk.task.done b{text-decoration:line-through}
 .cal-page .cal-it .cal-mk{width:6px;height:6px;border-radius:50%;background:var(--accent);flex:none}
 .cal-page .cal-it .cal-warn{color:var(--warn);font-weight:600;flex:none}
 .cal-page .cal-more{pointer-events:auto;font-size:12px;color:var(--muted);padding:0 4px;background:none;border:0;text-align:left;cursor:pointer}
@@ -316,7 +320,7 @@
     mount(el, ctx) {
       css();
       const { ui, store } = ctx; const e = ui.esc;
-      const pref = Object.assign({ hol: true, away: true, mtg: true, task: 'mine', view: '' }, readPref());
+      const pref = Object.assign({ hol: true, away: true, mtg: true, task: 'mine', done: false, view: '' }, readPref());
       if (!['month', 'week', 'day', 'list'].includes(pref.view)) pref.view = window.matchMedia('(max-width: 700px)').matches ? 'list' : 'month';
       // #calendar/2027-02 opens that month; #calendar/2027-02-15 opens the week or day of that date
       const pid = ctx.params.id || '';
@@ -332,7 +336,7 @@
         const away = pref.away ? store.list('cal_away').filter((a) => a.start && overlaps(a, from, to)) : [];
         const events = company(from, to);
         const mtgs = pref.mtg ? store.list('meetings').filter((m) => m.date && m.date >= from && m.date <= to) : [];
-        const tasks = pref.task === 'off' ? [] : store.list('tasks').filter((t) => t.due && t.due >= from && t.due <= to && t.status !== 'done' && (pref.task === 'all' || t.assignee === ctx.me));
+        const tasks = pref.task === 'off' ? [] : store.list('tasks').filter((t) => t.due && t.due >= from && t.due <= to && (pref.done || t.status !== 'done') && (pref.task === 'all' || t.assignee === ctx.me));
         return { away, events, mtgs, tasks, T };
       }
       function dayItems(d, I) {
@@ -344,7 +348,7 @@
       const itHtml = (d, I, max) => {
         const { m, t } = dayItems(d, I);
         const rows = m.map((x) => `<a class="cal-it" href="#meetings/${e(x.id)}" title="${e(x.title)}"><i class="cal-mk"></i>${x.time ? `<span class="cal-tm">${e(x.time)}</span>` : ''}<span class="cal-t">${e(x.title)}</span></a>`)
-          .concat(t.map((x) => { const off = awayOn(d, x.assignee).length; return `<button type="button" class="cal-it ${d < I.T ? 'over' : ''}${ui.canEdit(x) ? ' cal-dg' : ''}" data-task="${e(x.id)}" title="${e(x.title)}${pref.task === 'all' ? ' · ' + e(ui.personName(x.assignee, true)) : ''}${off ? ' · assignee is away' : ''}"><i class="cal-box"></i>${x.startTime ? `<span class="cal-tm">${e(x.startTime)}</span>` : ''}<span class="cal-t">${pref.task === 'all' && x.assignee ? e(ui.personName(x.assignee, true)) + ': ' : ''}${e(x.title)}</span>${off ? '<b class="cal-warn" aria-label="assignee is away">!</b>' : ''}</button>`; }));
+          .concat(t.map((x) => { const off = awayOn(d, x.assignee).length; return `<button type="button" class="cal-it ${x.status === 'done' ? 'done' : d < I.T ? 'over' : ''}${ui.canEdit(x) ? ' cal-dg' : ''}" data-task="${e(x.id)}" title="${e(x.title)}${pref.task === 'all' ? ' · ' + e(ui.personName(x.assignee, true)) : ''}${off ? ' · assignee is away' : ''}"><i class="cal-box"></i>${x.startTime ? `<span class="cal-tm">${e(x.startTime)}</span>` : ''}<span class="cal-t">${pref.task === 'all' && x.assignee ? e(ui.personName(x.assignee, true)) + ': ' : ''}${e(x.title)}</span>${off ? '<b class="cal-warn" aria-label="assignee is away">!</b>' : ''}</button>`; }));
         if (max && rows.length > max) return rows.slice(0, max - 1).join('') + `<button type="button" class="cal-more" data-day="${d}">${rows.length - max + 1} more</button>`;
         return rows.join('');
       };
@@ -441,7 +445,7 @@
             ev.map((x) => `<button type="button" class="cal-away ev" data-ev="${e(x.id)}">${e(x.title)}</button>`).join('') +
             aw.map((a) => `<button type="button" class="cal-away" style="--pc:${e(personColor(a.person))}" data-away="${e(a.id)}">${e(awayLabel(a))}</button>`).join('') +
             mt.map((x) => `<a class="cal-it" href="#meetings/${e(x.id)}"><i class="cal-mk"></i><span class="cal-t">${e(x.title)}</span></a>`).join('') +
-            ts.map((x) => `<button type="button" class="cal-it${d < I.T ? ' over' : ''}${ui.canEdit(x) ? ' cal-dg' : ''}" data-task="${e(x.id)}" title="${e(x.title)}"><i class="cal-box"></i><span class="cal-t">${pref.task === 'all' && x.assignee ? e(ui.personName(x.assignee, true)) + ': ' : ''}${e(x.title)}</span></button>`).join('') +
+            ts.map((x) => `<button type="button" class="cal-it${x.status === 'done' ? ' done' : d < I.T ? ' over' : ''}${ui.canEdit(x) ? ' cal-dg' : ''}" data-task="${e(x.id)}" title="${e(x.title)}"><i class="cal-box"></i><span class="cal-t">${pref.task === 'all' && x.assignee ? e(ui.personName(x.assignee, true)) + ': ' : ''}${e(x.title)}</span></button>`).join('') +
             (more ? `<button type="button" class="cal-more" data-dayview="${d}">${e(ui.tr(more + ' more', more + '개 더'))}</button>` : '') +
             `</div>`;
         }).join('');
@@ -457,7 +461,7 @@
             if (b.m) return `<a class="cal-blk mtg${short ? ' short' : one ? ' one' : ''}" href="#meetings/${e(b.m.id)}" style="${pos}" title="${e(b.m.title)}"><b>${e(b.m.title)}</b><span>${e(ui.fromMin(b.s))}–${e(ui.fromMin(b.e))}</span></a>`;
             const x = b.t; const can = ui.canEdit(x); const p = x.projectId ? store.get('projects', x.projectId) : null;
             const col = p && p.color ? p.color : personColor(x.assignee);
-            return `<div class="cal-blk task${short ? ' short' : one ? ' one' : ''}${can ? ' cal-dg' : ''}${d < I.T ? ' over' : ''}" data-task="${e(x.id)}" style="${pos};--bc:${e(col)}" role="button" tabindex="0" title="${e(x.title)} · ${e(ui.timeRange(x))}"><b><i class="cal-box"></i>${pref.task === 'all' && x.assignee ? e(ui.personName(x.assignee, true)) + ': ' : ''}${e(x.title)}</b><span>${e(ui.timeRange(x))}</span>${can ? '<i class="cal-rs" data-rs data-nodrag aria-hidden="true"></i>' : ''}</div>`;
+            return `<div class="cal-blk task${short ? ' short' : one ? ' one' : ''}${can ? ' cal-dg' : ''}${x.status === 'done' ? ' done' : d < I.T ? ' over' : ''}" data-task="${e(x.id)}" style="${pos};--bc:${e(col)}" role="button" tabindex="0" title="${e(x.title)} · ${e(ui.timeRange(x))}"><b><i class="cal-box"></i>${pref.task === 'all' && x.assignee ? e(ui.personName(x.assignee, true)) + ': ' : ''}${e(x.title)}</b><span>${e(ui.timeRange(x))}</span>${can ? '<i class="cal-rs" data-rs data-nodrag aria-hidden="true"></i>' : ''}</div>`;
           }).join('');
           return `<div class="cal-tg-col${d === I.T ? ' today' : ''}${i >= 5 ? ' wkend' : ''}${h ? ' hol' : ''}" data-col="${d}">${html}${d === I.T ? `<i class="cal-now" style="top:${(nowMin / 30) * SLOT}px"></i>` : ''}</div>`;
         }).join('');
@@ -548,6 +552,7 @@
               ${chip('away', 'Time off', pref.away, 'var(--muted)')}
               ${chip('mtg', 'Meetings', pref.mtg, 'var(--accent)')}
               <span class="cal-tseg" role="group" aria-label="${e(ui.tr('Tasks', '작업'))}"><span class="small muted">${e(ui.tr('Tasks', '작업'))}</span>${taskSeg.map(([v, l]) => `<button type="button" class="cal-chip" data-tk="${v}" aria-pressed="${pref.task === v}">${e(l)}</button>`).join('')}</span>
+              ${pref.task === 'off' ? '' : `<button type="button" class="done-tg" data-f="done" aria-pressed="${!!pref.done}" title="${e(pref.done ? ui.tr('Hide completed tasks', '완료된 작업 숨기기') : ui.tr('Show completed tasks', '완료된 작업 보기'))}"><i class="done-tg-box" aria-hidden="true"></i>${e(ui.tr('Show completed', '완료 작업 보기'))}</button>`}
             </div>
           </div>
           <div class="cal-layout${timed ? ' wide' : ''}"><div>${pref.view === 'list' ? listHtml() : pref.view === 'week' ? timeGridHtml(weekDays()) : pref.view === 'day' ? timeGridHtml([anchor]) : monthHtml()}

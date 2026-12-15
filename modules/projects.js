@@ -301,6 +301,7 @@
       const late = open.filter((t) => t.due && t.due < T).sort((a, b) => a.due.localeCompare(b.due));
       const week = open.filter((t) => t.due && t.due >= T && t.due <= ui.addDays(T, 7)).sort((a, b) => a.due.localeCompare(b.due));
       const pr = progress(all);
+      const showDone = ui.showDone('project'); const doneWk = ui.recentDone(all, 7);
       const left = p.due ? ui.daysBetween(T, p.due) : null;
       const g = p.goalId ? store.get('goals', p.goalId) : null;
       const gp = g && G ? G.goalPct(g) : 0;
@@ -314,8 +315,9 @@
           <div class="card"><div class="card-head"><h2>${ui.tr('Feeds company goal', '이 프로젝트가 기여하는 회사 목표')}</h2></div>
             ${g ? `<a class="pd-goal" href="#goals/${e(g.id)}"><span class="gi">${ui.icon('target', 18)}</span><span><b style="display:block">${e(g.title)}</b><span class="small muted">${e(ui.tr('Every task finished here counts toward it.', '여기서 끝낸 작업은 모두 이 목표에 반영됩니다.'))}</span></span><b class="n">${gp}%</b></a>`
               : `<div class="empty">${e(ui.tr('Not linked to a company goal yet.', '아직 회사 목표와 연결되지 않았습니다.'))} ${ui.canEdit(p, 'projects') ? `<a href="#" data-edit-goal>${e(ui.tr('Choose the goal it feeds', '목표 선택하기'))}</a>` : ''}</div>`}</div>
-          <div class="card"><div class="card-head"><h2>${late.length ? ui.tr('Late and due this week', '지연 및 이번 주 마감') : ui.tr('Due this week', '이번 주 마감')}</h2><span class="small muted">${all.length} ${e(ui.tr('tasks in total', '개 작업'))}</span></div>
-            ${late.length + week.length ? `<div class="tasklist">${late.concat(week).slice(0, 10).map((t) => ui.taskRow(t, { noProject: !sub.length })).join('')}</div>` : `<div class="empty">${e(ui.tr('Nothing late and nothing due in the next 7 days.', '지연된 작업도, 7일 안에 마감인 작업도 없습니다.'))}</div>`}
+          <div class="card"><div class="card-head"><h2>${late.length ? ui.tr('Late and due this week', '지연 및 이번 주 마감') : ui.tr('Due this week', '이번 주 마감')}</h2><span class="small muted">${all.length} ${e(ui.tr('tasks in total', '개 작업'))}</span>${ui.doneToggle('project', doneWk.length)}</div>
+            ${late.length + week.length ? `<div class="tasklist">${late.concat(week).slice(0, 10).map((t) => ui.taskRow(t, { noProject: !sub.length })).join('')}</div>` : showDone && doneWk.length ? '' : `<div class="empty">${e(ui.tr('Nothing late and nothing due in the next 7 days.', '지연된 작업도, 7일 안에 마감인 작업도 없습니다.'))}</div>`}
+            ${showDone ? (doneWk.length ? `<div class="done-sub">${e(ui.tr('Completed in the last 7 days', '최근 7일간 완료'))}</div><div class="tasklist">${doneWk.slice(0, 15).map((t) => ui.taskRow(t, { noProject: !sub.length })).join('')}</div>` : `<div class="small muted" style="margin:10px 8px 0">${e(ui.tr('Nothing completed in the last 7 days.', '최근 7일간 완료한 작업이 없습니다.'))}</div>`) : ''}
             ${all.length ? `<div class="statbar" style="margin-top:16px">${by.map(([l, n, st]) => (n ? `<i title="${e(l)}: ${n}" style="width:${(n / all.length) * 100}%;background:${colors[st]}"></i>` : '')).join('')}</div>
               <div class="row small" style="margin-top:8px;gap:14px">${by.filter(([, n]) => n).map(([l, n, st]) => `<span class="row" style="gap:5px"><span class="prj-sw" style="background:${colors[st]}"></span>${e(l)} <b>${n}</b></span>`).join('')}</div>` : ''}</div>
           <div class="card"><div class="card-head"><h2>${ui.tr('Recent activity', '최근 활동')}</h2></div><div data-pfeed></div></div>
@@ -328,6 +330,7 @@
             <div class="small muted" style="margin-top:12px">${e((COMPANIES.find((c) => c[0] === p.company) || ['', ''])[1])}${p.start ? ' · ' + e(ui.tr('started ', '시작 ')) + e(ui.fmtDate(p.start)) : ''}</div></div>
         </div></div>`;
       ui.bindTaskRows(pb);
+      ui.bindDoneToggle(pb, draw);
       const eg = pb.querySelector('[data-edit-goal]'); if (eg) eg.onclick = (ev) => { ev.preventDefault(); projectModal(ctx, p); };
       const em = pb.querySelector('[data-edit-mem]'); if (em) em.onclick = () => projectModal(ctx, p);
       if (feedOff) { feedOff(); feedOff = null; }

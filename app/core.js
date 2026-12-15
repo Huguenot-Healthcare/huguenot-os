@@ -407,6 +407,23 @@
     });
     if (window.HHOS_DRAG) window.HHOS_DRAG.taskRows(el);
   }
+  // "Show completed" toggles: one per view, remembered on this device (hhos.showDone.<view>). Off by default.
+  function showDone(view) { try { return localStorage.getItem('hhos.showDone.' + view) === '1'; } catch { return false; } }
+  /** A visible on/off button for a view's completed tasks. n = how many there are to show. */
+  function doneToggle(view, n) {
+    const on = showDone(view);
+    return '<button type="button" class="done-tg" data-done-tg="' + esc(view) + '" aria-pressed="' + on + '" title="' + esc(on ? tr('Hide completed tasks', '완료된 작업 숨기기') : tr('Show completed tasks', '완료된 작업 보기')) + '"><i class="done-tg-box" aria-hidden="true"></i>' + esc(tr('Show completed', '완료 작업 보기')) + (n != null ? ' <span class="n">' + n + '</span>' : '') + '</button>';
+  }
+  /** Wire every toggle inside el; redraw is called after the choice is saved. */
+  function bindDoneToggle(el, redraw) {
+    el.querySelectorAll('[data-done-tg]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); const v = b.getAttribute('data-done-tg'); try { localStorage.setItem('hhos.showDone.' + v, showDone(v) ? '0' : '1'); } catch {} redraw(); }));
+  }
+  /** Completed tasks from list finished in the last `days` days (by doneAt, else by due date), newest first. */
+  function recentDone(list, days) {
+    const from = addDays(today(), -(days || 7));
+    const when = (t) => (t.doneAt ? ymd(new Date(t.doneAt)) : t.due || (t.updatedAt || '').slice(0, 10));
+    return list.filter((t) => t.status === 'done' && when(t) >= from).sort((a, b) => (b.doneAt || b.due || '').localeCompare(a.doneAt || a.due || ''));
+  }
   /** Open a task: an existing one shows its read-only view first, a new one opens the form. */
   function taskModal(t, defaults) { return t && t.id && store.get('tasks', t.id) ? taskView(t) : taskEdit(t && t.id ? null : t, defaults); }
   const DURS = [15, 30, 45, 60, 90, 120, 180, 240, 360, 480];
@@ -1040,7 +1057,7 @@ fieldset:disabled input,fieldset:disabled select,fieldset:disabled textarea{back
 
   /** Inline bilingual text for sentences built from data: tr('3 open', '진행 3'). */
   function tr(en, ko) { return window.HHOS_I18N && window.HHOS_I18N.lang === 'ko' && ko != null ? ko : en; }
-  const ui = { points: POINTS, sprints: SPRINTS, taskWeight, personColor, esc, uid, today, ymd, parseDay, addDays, daysBetween, fmtDate, relDay, timeAgo, krw, safeUrl, icon, toast, modal, formData, confirmBtn, addTask, taskModal, taskEdit, taskView, taskRow, bindTaskRows, taskTime, timeRange, fmtDur, toMin, fromMin, reschedule, toastUndo, statusPill, dueHtml, avatar, personName, personOptions, live, md, copyText, download, STATUSES, PRIOS, go,
+  const ui = { points: POINTS, sprints: SPRINTS, taskWeight, personColor, esc, uid, today, ymd, parseDay, addDays, daysBetween, fmtDate, relDay, timeAgo, krw, safeUrl, icon, toast, modal, formData, confirmBtn, addTask, taskModal, taskEdit, taskView, taskRow, bindTaskRows, showDone, doneToggle, bindDoneToggle, recentDone, taskTime, timeRange, fmtDur, toMin, fromMin, reschedule, toastUndo, statusPill, dueHtml, avatar, personName, personOptions, live, md, copyText, download, STATUSES, PRIOS, go,
     /** canEdit(row[, coll]): may the signed-in person change this row? */
     canEdit: (row, coll) => (coll ? canChange(coll, row) : canEdit(row)), tr, ownersOf, ownerText, notify, activityFeed, openLink, mentions, mentionHtml, mentionPicker, teamOf: (coll, row) => teams.of(coll, row), teamPill: (id) => teams.pill(id) };
 

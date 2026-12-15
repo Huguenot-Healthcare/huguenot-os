@@ -17,3 +17,7 @@ Add a translation to the `KO` table in `app/i18n.js`, or a pattern to `PATTERNS`
 # Settings
 
 - `node qa/settings-shots.js /tmp/shots`: opens every Settings section as admin and member, in English and Korean, at 1440/1024/390, saves screenshots and reports sideways overflow and page errors. `ALL=1` shoots every combination.
+
+# Show completed toggles
+
+- `node qa/done-shots.js /tmp/done-shots`: finishes two tasks, then shoots Home Me, the project Dashboard/Board/List and every Calendar view with completed tasks hidden and shown, in Korean and English at 1440/1024/390. Reports sideways overflow and page errors.

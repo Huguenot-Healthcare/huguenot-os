@@ -96,6 +96,7 @@
         else html = companyLens();
         el.innerHTML = html;
         ui.bindTaskRows(el);
+        ui.bindDoneToggle(el, draw);
         const ins = el.querySelector('[data-ins-home]'); if (ins && window.HHOS_INSIGHTS) HHOS_INSIGHTS.bind(ins);
         const qa = el.querySelector('#qa'); if (qa) qa.onsubmit = (ev) => { ev.preventDefault(); const v = ev.target.title.value.trim(); if (v) ui.addTask({ title: v, assignee: me, due: T }); };
         // Activity feed: mounted after each redraw; keeps its own filters across redraws.
@@ -108,6 +109,7 @@
           const p = ctx.person(me) || { name: 'there' };
                     const mine = tasks.filter((t) => t.assignee === me && open(t));
           const over = mine.filter(late);
+          const myDone = ui.recentDone(tasks.filter((t) => t.assignee === me), 7);
           const soon = mine.filter((t) => t.due && t.due <= ui.addDays(T, 2)).sort((a, b) => a.due.localeCompare(b.due));
           const next = soon.length ? soon : mine.slice().sort((a, b) => (a.due || '9').localeCompare(b.due || '9')).slice(0, 6);
           const myProjects = store.list('projects').filter((x) => x.status !== 'done' && (x.owner === me || (x.members || []).includes(me) || tasks.some((t) => t.projectId === x.id && t.assignee === me && open(t))));
@@ -140,8 +142,9 @@
           const empty = KOL ? '앞으로 이틀간 마감 없음' : 'nothing due in the next two days';
           return head(`${e(dayStr)}`, `<span data-no-i18n>${e(p.name.split(' ')[0])}: ${bits.length ? bits.join(' · ') : empty}${KOL ? '' : '.'}</span>`) + (window.HHOS_INSIGHTS ? HHOS_INSIGHTS.homeHtml() : '') + `
             <div class="home-grid"><div class="stack">
-              <div class="card"><div class="card-head"><h2>${soon.length ? 'Due in the next few days' : 'Up next for you'}</h2><a class="btn sm ghost" href="#tasks">All tasks</a></div>
-                ${next.length ? `<div class="tasklist">${next.map((t) => ui.taskRow(t, { noAvatar: true })).join('')}</div>` : '<div class="empty">Nothing assigned to you.</div>'}
+              <div class="card"><div class="card-head"><h2>${soon.length ? 'Due in the next few days' : 'Up next for you'}</h2>${ui.doneToggle('home', myDone.length)}<a class="btn sm ghost" href="#tasks">All tasks</a></div>
+                ${next.length ? `<div class="tasklist">${next.map((t) => ui.taskRow(t, { noAvatar: true })).join('')}</div>` : ui.showDone('home') && myDone.length ? '' : '<div class="empty">Nothing assigned to you.</div>'}
+                ${ui.showDone('home') ? (myDone.length ? `<div class="done-sub">${e(ui.tr('Completed in the last 7 days', '최근 7일간 완료'))}</div><div class="tasklist">${myDone.slice(0, 10).map((t) => ui.taskRow(t, { noAvatar: true })).join('')}</div>` : `<div class="small muted" style="margin:10px 8px 0">${e(ui.tr('Nothing completed in the last 7 days.', '최근 7일간 완료한 작업이 없습니다.'))}</div>`) : ''}
                 <form id="qa" class="row" style="margin-top:10px"><input name="title" type="text" placeholder="Quick add a task for yourself" style="flex:1"><button class="btn sm">Add</button></form></div>
               <div class="card"><div class="card-head"><h2>${e(ui.tr('Goals your work feeds', '내 일이 기여하는 목표'))}</h2><a class="btn sm ghost" href="#goals">${e(ui.tr('All goals', '전체 목표'))}</a></div>
                 ${myTops.length ? myTops.map(goalRow).join('') : `<div class="empty">${e(ui.tr('None of your projects feeds a company goal yet.', '아직 내 프로젝트 중 회사 목표에 기여하는 것이 없습니다.'))}</div>`}
