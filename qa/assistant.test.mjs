@@ -98,3 +98,35 @@ test('reminders carry a 24-hour Korea time; bad or missing times become 09:00; t
   assert.equal(out[1].time, '09:00');
   assert.match(A.askContext({ now: NOW, asker: 'jack', people, question: 'x', lang: 'en' }), /<now>10:00 Korea time/);
 });
+
+test('projects: name, members from the team (not the asker), known parent and goal, up to 8 first tasks; names work as ids', () => {
+  const names = A.makeNames({ ...rows, goals: [{ id: 'g1', title: 'Win 30 clinics' }] });
+  const out = P.cleanProposals([
+    { kind: 'project', name: 'Gangnam launch', description: 'Ten clinics trading', due: '2027-01-31', members: ['gscho', 'jack', 'ghost', 'gscho'], parent_id: 'Brand identity', goal_id: 'g1', tasks: ['List clinics', '', 'Book visits', ...Array(10).fill('x')] },
+    { kind: 'project', name: '' },
+    { kind: 'task', title: 'Logo files', project_id: 'brand identity' },
+  ], { names, seen: new Map(), asker: 'jack', today: '2026-12-16' });
+  assert.equal(out.length, 2);
+  const p = out[0];
+  assert.deepEqual([p.kind, p.name, p.due, p.parentId, p.goalId], ['project', 'Gangnam launch', '2027-01-31', 'p1', 'g1']);
+  assert.deepEqual(p.members, ['gscho']); assert.equal(p.tasks.length, 8); assert.equal(p.tasks[1], 'Book visits');
+  assert.equal(out[1].projectId, 'p1');
+});
+
+test('open projects and goals are listed in the prompt so tasks can be filed without a lookup', () => {
+  const c = A.askContext({ now: NOW, asker: 'jack', people, projects: [...rows.projects, { id: 'p9', name: 'Old', status: 'done' }], goals: [{ id: 'g1', title: 'Win 30 clinics', period: '2027' }], question: 'x', lang: 'en' });
+  assert.match(c, /<projects>\n- p1: Brand identity\n<\/projects>/); assert.ok(!c.includes('p9'));
+  assert.match(c, /<goals>\n- g1: Win 30 clinics \(2027\)\n<\/goals>/);
+});
+
+test('a plain-text reply is sent back once for the answer tool, so the task card is not lost', async () => {
+  const db = fakeDb(); const calls = [];
+  const chat = async (o) => {
+    calls.push(o.tools.map((t) => t.name));
+    if (calls.length === 1) return { content: [{ type: 'text', text: 'Sure, I will add that task.' }], stop_reason: 'end_turn', usage };
+    return { content: [use('a', 'answer', { text: 'Here is the task; tap Add task.', sources: [], found: true, proposals: [{ kind: 'task', title: 'Call Dr. Kim', due: '2026-12-18' }] })], stop_reason: 'tool_use', usage };
+  };
+  const out = await ask({ db, chat, load, asker: { id: 'jack', isAdmin: true }, question: 'Add a task to call Dr. Kim on Friday', lang: 'en', now: NOW });
+  assert.equal(calls.length, 2); assert.deepEqual(calls[1], ['answer']);
+  assert.equal(out.proposals.length, 1); assert.equal(out.proposals[0].kind, 'task'); assert.equal(out.proposals[0].title, 'Call Dr. Kim');
+});

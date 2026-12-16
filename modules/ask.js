@@ -27,7 +27,7 @@
     ['What is overdue for me?', '나에게 기한이 지난 일은?'],
     ['Remind me at 3 PM to call the clinic', '오후 3시에 의원에 전화하라고 알려 줘'],
     ['Who is away next week?', '다음 주에 부재인 사람은?'],
-    ['Remember that I prefer short bullet lists', '나는 짧은 목록 형식을 좋아한다고 기억해 줘'],
+    ['Add a task to call the clinic on Friday', '금요일에 의원에 전화하는 할 일 추가해 줘'],
   ];
   const A = () => window.HHOS_ASSISTANT;
   const R = () => window.HHOS_ASSIST_REQ;
@@ -239,7 +239,7 @@ body.ask-open .toasts{right:440px}
   function hello() {
     const s = A() ? A().soul() : {}; const who = s.addressAs || '';
     const line = who ? tr('What can I do for you, ' + who + '?', who + ', 무엇을 도와드릴까요?') : tr('What can I do for you?', '무엇을 도와드릴까요?');
-    const sub = tr('Ask about your work, or tell me what to do. I can set reminders, draft tasks and CRM notes, and ask teammates for you. I only read what you can open.', '업무를 묻거나 할 일을 맡겨 주세요. 알림 설정, 할 일과 CRM 기록 초안, 동료에게 요청하기를 할 수 있습니다. 내가 열 수 있는 기록만 읽습니다.');
+    const sub = tr('Ask about your work, or tell me what to do. I can create tasks and projects, set reminders, log CRM notes and ask teammates for you; you confirm each with one tap. I only read what you can open.', '업무를 묻거나 할 일을 맡겨 주세요. 할 일과 프로젝트 만들기, 알림 설정, CRM 기록, 동료에게 요청하기를 할 수 있고, 한 번 눌러 확인하면 저장됩니다. 내가 열 수 있는 기록만 읽습니다.');
     return `<div class="ask-hello"><div class="ask-msg bot">${face(26)}<div class="ask-col"><div class="ask-a"><div class="ask-txt"><b>${e(line)}</b>\n${e(sub)}</div></div></div></div><div class="ask-chips">${EXAMPLES.map(([en, k]) => `<button data-ex="${e(ko() ? k : en)}">${e(ko() ? k : en)}</button>`).join('')}</div></div>`;
   }
   function draw() {

@@ -107,6 +107,7 @@ ${mem.length ? mem.map((m) => '- ' + m).join('\n') : '(nothing saved yet)'}
     someone else always goes through propose-and-accept, and that person is notified. */
 export const KINDS = {
   task: { en: 'New task', ko: '새 할 일' },
+  project: { en: 'New project', ko: '새 프로젝트' },
   reminder: { en: 'Reminder', ko: '알림' },
   task_update: { en: 'Change task', ko: '할 일 변경' },
   crm_log: { en: 'CRM note', ko: 'CRM 기록' },
@@ -125,16 +126,21 @@ export const PROPOSAL_SCHEMA = {
   items: {
     type: 'object', additionalProperties: false, required: ['kind'],
     properties: {
-      kind: { type: 'string', enum: Object.keys(KINDS), description: 'task: new task. reminder: a timed reminder for the asker only; it pops up on their screen at due + time ("remind me at 3 PM to ...", "30분 뒤에 알려 줘"). Use it, not task, whenever they say remind / 알려 줘 / 알림. task_update: change status, due date or priority of a task you read. crm_log: log a call, visit, email or note on a CRM account (optionally set its next action). memory: save a lasting fact or preference about the asker or their work. soul: change one of your own settings because the asker asked. request: ask a teammate (to) for information or help; their own assistant helps them reply, and they review the reply before it comes back.' },
+      kind: { type: 'string', enum: Object.keys(KINDS), description: 'task: new task (for the asker, or for a teammate with to). project: new project owned by the asker, optionally with members, a parent project, the company goal it feeds and a few first tasks. reminder: a timed reminder for the asker only; it pops up on their screen at due + time ("remind me at 3 PM to ...", "30분 뒤에 알려 줘"). Use it, not task, whenever they say remind / 알려 줘 / 알림. task_update: change status, due date or priority of a task you read. crm_log: log a call, visit, email or note on a CRM account (optionally set its next action). memory: save a lasting fact or preference about the asker or their work. soul: change one of your own settings because the asker asked. request: ask a teammate (to) for information or help; their own assistant helps them reply, and they review the reply before it comes back.' },
       title: { type: 'string', description: 'task / reminder: short imperative title.' },
+      name: { type: 'string', description: 'project: the project name.' },
+      members: { type: 'array', items: { type: 'string' }, description: 'project: person ids from the team list to add as members (they are notified). Not the asker.' },
+      parent_id: { type: 'string', description: 'project: id of the project it is part of, when the asker said so.' },
+      goal_id: { type: 'string', description: 'project: id of the company goal it feeds, from a tool result.' },
+      tasks: { type: 'array', items: { type: 'string' }, description: 'project: up to 8 first task titles, created in the project for the asker.' },
       text: { type: 'string', description: 'crm_log: what happened. memory: the fact, one sentence, written about the asker ("Prefers ..."). request: the question or ask, written to the teammate, polite and self-contained.' },
-      description: { type: 'string', description: 'task: optional details.' },
-      due: { type: 'string', description: 'YYYY-MM-DD in Korea time. task, reminder (required), task_update.' },
+      description: { type: 'string', description: 'task: optional details. project: what done looks like.' },
+      due: { type: 'string', description: 'YYYY-MM-DD in Korea time. task, reminder (required), task_update; project: target date.' },
       time: { type: 'string', description: 'reminder: HH:MM, 24-hour Korea time (3 PM = 15:00). Work it out from <now>: "in 30 minutes" = now + 30 min, "this afternoon at 3" = 15:00. Leave out only when no time was given (then 09:00).' },
       priority: { type: 'string', enum: PRIORITIES },
       status: { type: 'string', enum: STATUSES, description: 'task_update only.' },
       task_id: { type: 'string', description: 'task_update: id of a task returned by search, list or get. reminder: optional task the reminder is about.' },
-      project_id: { type: 'string', description: 'task: project id, when the asker named one.' },
+      project_id: { type: 'string', description: 'task: project id from <projects> or a tool result, when the asker named a project.' },
       account_id: { type: 'string', description: 'crm_log: account id returned by a tool. task: optional link to the account.' },
       to: { type: 'string', description: 'Person id from the team list. task: give it to them (they must accept and are notified). request: who to ask (required).' },
       type: { type: 'string', enum: ACT_TYPES, description: 'crm_log: what kind of contact.' },
@@ -152,8 +158,10 @@ export const PROPOSAL_SCHEMA = {
     name lists (people, projects, accounts); anything else is dropped. Returns cards for the browser. */
 export function cleanProposals(raw, ctx) {
   const list = Array.isArray(raw) ? raw : [];
-  const N = ctx.names || { people: {}, projects: {}, accounts: {} };
+  const N = Object.assign({ people: {}, projects: {}, accounts: {}, goals: {} }, ctx.names || {});
   const seen = ctx.seen || new Map(); const me = ctx.asker; const today = ctx.today || '';
+  // An id from the lists, or (models sometimes do this) the exact name of one.
+  const pick = (map, v) => { if (typeof v !== 'string' || !v.trim()) return ''; v = v.trim(); if (map[v]) return v; const low = v.toLowerCase(); return Object.keys(map).find((k) => String(map[k]).toLowerCase() === low) || ''; };
   const out = [];
   for (const p of list) {
     if (out.length >= 3) break;
@@ -164,7 +172,13 @@ export function cleanProposals(raw, ctx) {
     if (p.kind === 'task') {
       const title = str(p.title, 140); if (!title) continue;
       c = { kind: 'task', title, description: str(p.description, 1000), due: day(p.due), priority: PRIORITIES.includes(p.priority) ? p.priority : 'med',
-        projectId: N.projects[p.project_id] ? p.project_id : '', accountId: N.accounts[p.account_id] ? p.account_id : '', to };
+        projectId: pick(N.projects, p.project_id), accountId: N.accounts[p.account_id] ? p.account_id : '', to };
+    } else if (p.kind === 'project') {
+      const name = str(p.name || p.title, 120); if (!name) continue;
+      const members = [...new Set((Array.isArray(p.members) ? p.members : []).filter((m) => typeof m === 'string' && N.people[m] && m !== me))];
+      const tasks = (Array.isArray(p.tasks) ? p.tasks : []).map((t) => str(t, 140)).filter(Boolean).slice(0, 8);
+      c = { kind: 'project', name, description: str(p.description, 1000), due: day(p.due), members, memberNames: members.map((m) => N.people[m]),
+        parentId: pick(N.projects, p.parent_id), goalId: pick(N.goals, p.goal_id), tasks };
     } else if (p.kind === 'reminder') {
       const title = str(p.title || p.text, 140); const due = day(p.due); if (!title || !due) continue;
       const time = typeof p.time === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(p.time.trim()) ? p.time.trim() : '09:00';

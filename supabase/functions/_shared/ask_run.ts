@@ -74,11 +74,11 @@ export async function ask(o: AskIn): Promise<AskOut> {
 
   const model = s.model || 'claude-haiku-5-5';
   const request = o.request ? { fromName: names.people[o.request.from] || o.request.from, text: String(o.request.text || '') } : null;
-  const messages: any[] = [{ role: 'user', content: userMessage(A.askContext({ now, asker: o.asker.id, isAdmin: o.asker.isAdmin, people, history: request ? [] : o.history, question, lang, persona, request })) }];
+  const messages: any[] = [{ role: 'user', content: userMessage(A.askContext({ now, asker: o.asker.id, isAdmin: o.asker.isAdmin, people, projects, goals, history: request ? [] : o.history, question, lang, persona, request })) }];
   const runId = 'run_' + uid();
   const run: Row = { id: runId, at: now.toISOString(), kind: 'ask', trigger: request ? 'reply' : 'button', actor: o.asker.id, lang: o.lang, promptVersion: VERSION, model, ok: false, rounds: 0, tools: [] as string[], inputTokens: 0, outputTokens: 0, costUsd: 0 };
   const t0 = Date.now();
-  let final: any = null; let lastText = '';
+  let final: any = null; let lastText = ''; let nudged = false;
   try {
     for (let round = 1; round <= MAX_ROUNDS + 1 && !final; round++) {
       const lastRound = round > MAX_ROUNDS;
@@ -93,7 +93,13 @@ export async function ask(o: AskIn): Promise<AskOut> {
       const calls = res.content.filter((b) => b.type === 'tool_use');
       const ans = calls.find((b) => b.name === 'answer');
       if (ans) { final = ans.input; break; }
-      if (!calls.length) { if (lastText) final = { text: lastText, sources: [], found: true }; break; }
+      // Plain text with no answer call would lose any task or project the model meant to offer:
+      // ask once more for the answer tool (only that tool), and fall back to the text after that.
+      if (!calls.length) {
+        if (!lastRound && !nudged) { nudged = true; messages.push({ role: 'assistant', content: res.content }, { role: 'user', content: 'Call the answer tool now with your answer, and put any task, project or other action the asker wants in proposals.' }); round = MAX_ROUNDS; continue; }
+        if (lastText) final = { text: lastText, sources: [], found: true };
+        break;
+      }
       messages.push({ role: 'assistant', content: res.content });
       const results: any[] = [];
       for (const c of calls) {

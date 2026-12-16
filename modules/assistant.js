@@ -109,7 +109,7 @@
 
   /** Label, icon, detail lines and button text for a proposal card. */
   function describe(p) {
-    const K = { task: ['New task', '새 할 일', 'check', 'Add task', '할 일 추가'], reminder: ['Reminder', '알림', 'bell', 'Set reminder', '알림 설정'], task_update: ['Change task', '할 일 변경', 'edit', 'Change it', '변경하기'], crm_log: ['CRM note', 'CRM 기록', 'crm', 'Log it', '기록하기'], memory: ['Remember this?', '기억할까요?', 'spark', 'Remember', '기억하기'], soul: ['Assistant setting', '비서 설정', 'settings', 'Change it', '변경하기'], request: ['Ask a teammate', '동료에게 요청', 'users', 'Send request', '요청 보내기'] }[p.kind] || [p.kind, p.kind, 'dot', 'OK', '확인'];
+    const K = { task: ['New task', '새 할 일', 'check', 'Add task', '할 일 추가'], project: ['New project', '새 프로젝트', 'folder', 'Create project', '프로젝트 만들기'], reminder: ['Reminder', '알림', 'bell', 'Set reminder', '알림 설정'], task_update: ['Change task', '할 일 변경', 'edit', 'Change it', '변경하기'], crm_log: ['CRM note', 'CRM 기록', 'crm', 'Log it', '기록하기'], memory: ['Remember this?', '기억할까요?', 'spark', 'Remember', '기억하기'], soul: ['Assistant setting', '비서 설정', 'settings', 'Change it', '변경하기'], request: ['Ask a teammate', '동료에게 요청', 'users', 'Send request', '요청 보내기'] }[p.kind] || [p.kind, p.kind, 'dot', 'OK', '확인'];
     const lines = [];
     const proj = p.projectId && S().get('projects', p.projectId); const acct = p.accountId && S().get('crm_accounts', p.accountId);
     let title = p.title || p.text || '';
@@ -120,6 +120,15 @@
       if (acct) lines.push(acct.name);
       if (p.priority && p.priority !== 'med') lines.push(L(PRIO[p.priority]));
       if (p.description) lines.push(p.description);
+    } else if (p.kind === 'project') {
+      title = p.name || '';
+      const parent = p.parentId && S().get('projects', p.parentId); const goal = p.goalId && S().get('goals', p.goalId);
+      if (p.due) lines.push(tr('Target ', '목표일 ') + dayText(p.due));
+      if ((p.members || []).length) lines.push(tr('Members: ', '멤버: ') + p.members.map((m) => U().personName(m, true)).join(', ') + tr(' (they are notified)', ' (멤버에게 알림)'));
+      if (parent) lines.push(tr('Part of ', '상위 프로젝트: ') + parent.name);
+      if (goal) lines.push(tr('Feeds ', '연결된 목표: ') + goal.title);
+      if (p.description) lines.push(p.description);
+      if ((p.tasks || []).length) lines.push(tr('First tasks: ', '첫 할 일: ') + p.tasks.join(' · '));
     } else if (p.kind === 'reminder') lines.push(window.HHOS_REMIND ? window.HHOS_REMIND.label(p.due, p.time || '09:00') : dayText(p.due) + ' ' + (p.time || '09:00'));
     else if (p.kind === 'task_update') {
       const b = p.before || {};
@@ -156,6 +165,18 @@
       const r = saved('tasks', row); if (!r) return { ok: false };
       const given = r.assignee && r.assignee !== me ? ui.personName(r.assignee, true) : '';
       return { ok: true, msg: given ? tr('Given to ' + given + '. They were notified.', given + '님에게 맡기고 알렸습니다') : r.proposedAssignee ? tr('Sent to ' + ui.personName(r.proposedAssignee, true) + ' to accept', ui.personName(r.proposedAssignee, true) + '님에게 수락 요청을 보냈습니다') : p.kind === 'reminder' ? tr('Reminder set', '알림을 설정했습니다') : tr('Task added', '할 일을 추가했습니다'), link: { coll: 'tasks', id: r.id } };
+    }
+    if (p.kind === 'project') {
+      const all = st.list('projects'); const colors = ['#2f6fb0', '#2f8a5f', '#a8781c', '#b5473a', '#6f4fa0', '#12808a', '#b0476f'];
+      const members = (p.members || []).filter((m) => m && m !== me && H().people().some((x) => x.id === m));
+      const row = { name: p.name, owner: me, members, status: 'active', company: 'healthcare', start: ui.today(), due: p.due || '', color: colors[all.length % colors.length], createdBy: me, viaAssistant: true };
+      if (p.description) row.description = p.description;
+      if (p.parentId && st.get('projects', p.parentId)) row.parentId = p.parentId;
+      if (p.goalId && st.get('goals', p.goalId)) row.goalId = p.goalId;
+      const r = saved('projects', row); if (!r) return { ok: false };
+      members.forEach((m) => ui.notify(m, { type: 'edit', text: tr('added you to the project “' + r.name + '”', '“' + r.name + '” 프로젝트 멤버로 추가했습니다'), link: { coll: 'projects', id: r.id, href: 'projects/' + r.id } }));
+      let n = 0; (p.tasks || []).forEach((title) => { if (saved('tasks', { title, status: 'todo', priority: 'med', due: '', assignee: me, createdBy: me, projectId: r.id, viaAssistant: true })) n++; });
+      return { ok: true, msg: n ? tr('Project created with ' + n + ' task' + (n === 1 ? '' : 's'), '프로젝트와 할 일 ' + n + '개를 만들었습니다') : tr('Project created', '프로젝트를 만들었습니다'), link: { coll: 'projects', id: r.id, href: 'projects/' + r.id } };
     }
     if (p.kind === 'task_update') {
       const t = st.get('tasks', p.taskId); if (!t) return { ok: false, msg: tr('That task no longer exists', '그 할 일이 없습니다') };
