@@ -35,11 +35,13 @@
   // Live numbers a measure can follow. Each says where it comes from.
   const monthKey = () => ymd(new Date()).slice(0, 7);
   const L = (c) => (window.HHOS ? HHOS.store.list(c) : []);
-  const arThisMonth = () => L('inv_invoices').filter((i) => i.dir === 'ar' && String(i.issueDate || '').slice(0, 7) === monthKey());
+  // Voided invoices do not count. Sales are the supply amount (공급가액), before VAT.
+  const arThisMonth = () => L('inv_invoices').filter((i) => i.dir === 'ar' && !i.void && String(i.issueDate || '').slice(0, 7) === monthKey());
+  const supplyOf = (i) => (i.supply != null && i.supply !== '' ? num(i.supply) : i.vat != null && i.vat !== '' ? num(i.total) - num(i.vat) : num(i.total));
   const crmStage = (a) => String(a.stage || '');
   const lane = (a, pid) => (a.lanes && a.lanes[pid] ? String(a.lanes[pid].stage || '') : '');
   const SOURCES = {
-    sales_month: { label: 'Sales invoiced this month (Invoice checker)', ko: '이번 달 매출 계산서 합계 (계산서 점검)', unit: '₩', get: () => arThisMonth().reduce((a, i) => a + num(i.total), 0) },
+    sales_month: { label: 'Sales invoiced this month, before VAT (Invoice checker)', ko: '이번 달 매출 공급가액 합계 (계산서 점검)', unit: '₩', get: () => arThisMonth().reduce((a, i) => a + supplyOf(i), 0) },
     invoices_month: { label: 'Invoices issued this month (Invoice checker)', ko: '이번 달 발행 계산서 수 (계산서 점검)', unit: 'invoices', get: () => arThisMonth().length },
     trading: { label: 'Clinics trading with us (CRM)', ko: '거래 중인 의원 수 (CRM)', unit: 'clinics', get: () => L('crm_accounts').filter((a) => ['trading', 'growing'].includes(crmStage(a))).length },
     proposals: { label: 'Clinics in negotiation or proposal (CRM)', ko: '협상·제안 단계 의원 수 (CRM)', unit: 'clinics', get: () => L('crm_accounts').filter((a) => ['negotiating', 'proposal'].includes(crmStage(a))).length },

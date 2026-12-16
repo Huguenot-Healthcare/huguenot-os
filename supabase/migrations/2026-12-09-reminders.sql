@@ -1,3 +1,6 @@
+-- SUPERSEDED (16 Dec 2026): do not run this file. It holds an older copy of the read policy and records_guard,
+-- and running it now would undo newer rules (private channels, reminders, checklists). supabase/schema.sql has every
+-- current rule and is safe to run again: run that instead.
 -- Huguenot OS: private reminders (collection reminders in public.records, modules/reminders.js).
 -- A reminder belongs to one person (data->>'person'). Only that person sees it, changes it or deletes it,
 -- admins included: a reminder is like a note to yourself.

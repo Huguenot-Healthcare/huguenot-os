@@ -1,3 +1,6 @@
+-- SUPERSEDED (16 Dec 2026): do not run this file. It holds an older copy of the read policy and records_guard,
+-- and running it now would undo newer rules (private channels, reminders, checklists). supabase/schema.sql has every
+-- current rule and is safe to run again: run that instead.
 -- Huguenot OS AI v2.3: personal assistants. Each person's assistant "soul" (name, voice, how it works)
 -- and memory (facts and preferences the person chose to save) live here, private to that person.
 -- Paste all of this into Supabase > SQL Editor > New query, then click Run. Safe to run more than once.

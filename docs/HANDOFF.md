@@ -202,14 +202,8 @@ Also recreate the project memory: save the standing rules in section 2 into the 
 
 ## 9. Open items as of 16 Dec 2026
 
-1. **Deploy `ai-ask` (assistant creates tasks and projects).** Code is on main in commit `201a5ef`: new `project` proposal (owner = asker, members notified, parent and goal, up to 8 first tasks), prompt `ask.v5`, open projects and goals in context, names accepted as ids, one nudge round when the model answers in plain text. Tests pass. **Not deployed** because the Supabase connector was on Jack's personal account. A ready bundle was saved at project file `huguenot-os/functions/ai-ask/index.ts`; if that file did not move, rebuild it with the esbuild command in section 5. After deploy, ask Jack to try "make a project for X with three tasks" in the assistant.
-2. **SQL sent to Jack but never confirmed applied.** Check each with `execute_sql` before assuming:
-   - `supabase/migrations/2026-12-09-private-channels.sql`: until applied, "private" channels are visible to all members. Check: does function `chat_visible` exist?
-   - `supabase/migrations/2026-12-09-push.sql`: until applied, push does nothing. Check: does table `push_subscriptions` exist, and cron job `hhos-push-tick`?
-   - `supabase/migrations/2026-12-09-reminders.sql`: until applied, teammates' reminders are readable by all members (the UI filters). Check for trigger `reminders_guard`.
-   - `supabase/migrations/2026-12-13-doc-files.sql`: storage delete policy for replaced or deleted doc files (without it, orphaned files remain; harmless).
-   - `supabase/migrations/2026-12-09-assistant-requests.sql`: assistant-to-assistant requests rules (the assistant SQL itself is confirmed applied).
-   - Confirmed applied: `2026-12-08-task-files.sql`, `2026-12-09-assistant.sql`, AI v2.0 and v2.1 setup.
+1. **Done 16 Dec:** `ai-ask` v4 deployed (project proposals, prompt `ask.v5`, assistant on `claude-sonnet-5-5`; background AI stays on Haiku).
+2. **Database rules: run `supabase/schema.sql`, never the separate 2026-12-09 migration files.** Each of those holds an older full copy of the read policy and records_guard, so running one now undoes newer rules (they are marked SUPERSEDED). Jack ran schema.sql on 16 Dec 2026: private channels, reminders and assistant requests are now enforced and were checked with test sign-ins. push.sql and doc-files are applied. Any later rule change goes into schema.sql, and Jack runs the whole file again.
 3. **Blocked threads waiting on Jack** (carry them into the new project):
    - **Push notifications:** paste `push.sql`, then each person turns it on per device and tests on iPhone (Home Screen app, iOS 16.4+) and Mac.
    - **Channels:** paste the private-channels SQL. Decision made: admins do not see private channels unless invited (one-line change in `chat_visible()` if Jack wants otherwise).

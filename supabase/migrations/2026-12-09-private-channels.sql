@@ -1,3 +1,6 @@
+-- SUPERSEDED (16 Dec 2026): do not run this file. It holds an older copy of the read policy and records_guard,
+-- and running it now would undo newer rules (private channels, reminders, checklists). supabase/schema.sql has every
+-- current rule and is safe to run again: run that instead.
 -- Huguenot OS: private channels (invite only) for Channels (modules/chat.js), 9 Dec 2026.
 -- A channel with private = true is seen only by its members (members[]), admins included. Its messages, thread
 -- replies, reactions (new collection chat_reactions) and files (Storage chat/<channelId>/...) follow the channel.

@@ -1,3 +1,6 @@
+-- SUPERSEDED (16 Dec 2026): do not run this file. It holds an older copy of the read policy and records_guard,
+-- and running it now would undo newer rules (private channels, reminders, checklists). supabase/schema.sql has every
+-- current rule and is safe to run again: run that instead.
 -- Huguenot OS AI v2.3 step 2: assistant-to-assistant requests (collection asst_requests in public.records).
 -- One person's assistant drafts a request, the person sends it, the other person is notified, and their own
 -- assistant drafts the reply, which they review before it goes back. Requests are seen only by those two people.

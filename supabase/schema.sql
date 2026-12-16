@@ -149,6 +149,14 @@ begin
   if c = 'teams' then
     raise exception 'Only admins change teams.' using errcode = '42501';
   end if;
+  -- Checklist templates and stand-ins (modules/playbooks.js) route payment approvals and sign-offs: admins only.
+  if c in ('pb_templates', 'pb_settings') then
+    raise exception 'Only admins change checklists and stand-ins.' using errcode = '42501';
+  end if;
+  -- Company Drive uploads, written only by the drive-files function: who uploaded which Drive file, for which task.
+  if c = 'drive_uploads' then
+    raise exception 'Drive uploads are recorded by the server.' using errcode = '42501';
+  end if;
   -- Company goals and the roles chart are set by admins; everyone reads them.
   if c = 'goals' then
     raise exception 'Only admins change company goals.' using errcode = '42501';
@@ -352,6 +360,13 @@ create policy "team files delete" on storage.objects for delete to authenticated
         and not exists (select 1 from public.records r where r.coll = 'docs' and r.data ->> 'path' = name))
   )
 );
+
+-- Drive files added before 16 Dec 2026 were not recorded in drive_uploads; record them from their task_files rows
+-- so the people who added them can still remove them. Rows already recorded are left alone.
+insert into public.records (coll, id, data)
+select 'drive_uploads', r.data ->> 'driveId', jsonb_build_object('by', r.data ->> 'by', 'taskId', r.data ->> 'taskId', 'at', r.data ->> 'at', 'backfilled', true)
+from public.records r where r.coll = 'task_files' and coalesce(r.data ->> 'driveId', '') <> ''
+on conflict (coll, id) do nothing;
 
 -- ---------------------------------------------------------------- bootstrap
 -- Add the first admin (use your own email and person id), then add everyone else in the app:
