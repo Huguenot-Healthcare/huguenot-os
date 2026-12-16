@@ -8,7 +8,10 @@
    POST JSON { action: 'begin', taskId, title, name, type, size }      -> { session }
    POST bytes ?action=chunk&start=&total=  header x-session           -> { done, id?, link? }
    POST JSON { action: 'remove', rowId }                               -> { ok }   (trashes the Drive file of that task_files row)
-   Viewers cannot upload. A file is removed by who added it, an admin, or anyone once its task is gone. */
+   Viewers cannot upload. A file is removed by who added it, an admin, or anyone once its task is gone.
+   Each finished upload is recorded in drive_uploads (id = Drive file id: who uploaded it, for which task), written
+   only here. remove trusts that record, not the task_files row, which any member can write: otherwise a member
+   could put any company Drive file id into a row of their own and have it trashed. */
 import { caller, CORS, db, json } from '../_shared/db.ts';
 import { chunkOk, cleanName, MAX_FILE, taskFolder, validSession } from '../_shared/drive.js';
 
@@ -40,7 +43,9 @@ Deno.serve(async (req) => {
       const start = Number(url.searchParams.get('start')), total = Number(url.searchParams.get('total'));
       const bytes = new Uint8Array(await req.arrayBuffer());
       if (!validSession(session) || !chunkOk(start, bytes.length, total)) return json({ error: 'Bad upload chunk.', code: 'bad_request' }, 400);
-      return json(await script({ action: 'chunk', session, start, total, data: b64(bytes) }));
+      const out = await script({ action: 'chunk', session, start, total, data: b64(bytes) });
+      if (out.done && out.id) await db.put('drive_uploads', { id: String(out.id), by: me.person_id, taskId: String(url.searchParams.get('taskId') || '').slice(0, 80), at: new Date().toISOString() });
+      return json(out);
     }
     const b = await req.json().catch(() => ({}));
     if (b.action === 'status') return json({ enabled: !!scriptUrl() });
@@ -56,9 +61,13 @@ Deno.serve(async (req) => {
     if (b.action === 'remove') {
       const row = await db.get('task_files', String(b.rowId || ''));
       if (!row || !row.driveId) return json({ ok: true });
-      const taskGone = !(await db.get('tasks', String(row.taskId || '')));
-      if (!(me.isAdmin || row.by === me.person_id || taskGone)) return json({ error: 'Only the person who added this file or an admin can remove it.', code: 'role' }, 403);
-      return json(await script({ action: 'remove', id: String(row.driveId) }));
+      const up = await db.get('drive_uploads', String(row.driveId));
+      if (!up) return json({ error: 'This file was not added through the OS, so the OS will not remove it from Drive.', code: 'role' }, 403);
+      const taskGone = !!up.taskId && !(await db.get('tasks', String(up.taskId)));
+      if (!(me.isAdmin || up.by === me.person_id || taskGone)) return json({ error: 'Only the person who added this file or an admin can remove it.', code: 'role' }, 403);
+      const out = await script({ action: 'remove', id: String(row.driveId) });
+      await db.remove('drive_uploads', String(row.driveId));
+      return json(out);
     }
     return json({ error: 'bad request' }, 400);
   } catch (e) {

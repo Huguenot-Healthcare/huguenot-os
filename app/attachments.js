@@ -146,7 +146,7 @@
     const { session } = await drivePost('', { headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'begin', taskId, title: t && t.title, name: file.name, type: file.type, size: file.size }) });
     for (let start = 0; start < file.size; start += CHUNK) {
       const piece = file.slice(start, Math.min(file.size, start + CHUNK));
-      const r = await drivePost('?action=chunk&start=' + start + '&total=' + file.size, { headers: { 'content-type': 'application/octet-stream', 'x-session': session }, body: piece });
+      const r = await drivePost('?action=chunk&start=' + start + '&total=' + file.size + '&taskId=' + encodeURIComponent(taskId || ''), { headers: { 'content-type': 'application/octet-stream', 'x-session': session }, body: piece });
       if (start + piece.size >= file.size) { if (!r.done) throw new Error('Drive did not finish the file'); return { id: r.id, link: r.link }; }
     }
     throw new Error('Empty file');
@@ -280,6 +280,10 @@
   function bind(form, task) {
     css();
     const box = form.querySelector('[data-tf]'); if (!box) return;
+    // The task window redraws on every task change and binds again: drop the earlier binding first, or one
+    // dropped or pasted file would upload once per redraw.
+    if (form._tfUnbind) form._tfUnbind();
+    const ac = new AbortController(), sig = { signal: ac.signal };
     const modalEl = form.closest('.overlay') || form;
     const pending = []; // new task: File objects waiting for the first save
     const st = { busy: 0 };
@@ -331,10 +335,10 @@
     if (canAdd) {
       let depth = 0;
       const hasFiles = (e) => Array.from((e.dataTransfer && e.dataTransfer.types) || []).includes('Files');
-      modalEl.addEventListener('dragenter', (e) => { if (!hasFiles(e)) return; e.preventDefault(); depth++; modalEl.classList.add('tf-over'); });
-      modalEl.addEventListener('dragover', (e) => { if (hasFiles(e)) e.preventDefault(); });
-      modalEl.addEventListener('dragleave', () => { depth = Math.max(0, depth - 1); if (!depth) modalEl.classList.remove('tf-over'); });
-      modalEl.addEventListener('drop', (e) => { if (!hasFiles(e)) return; e.preventDefault(); depth = 0; modalEl.classList.remove('tf-over'); add(Array.from(e.dataTransfer.files || [])); });
+      modalEl.addEventListener('dragenter', (e) => { if (!hasFiles(e)) return; e.preventDefault(); depth++; modalEl.classList.add('tf-over'); }, sig);
+      modalEl.addEventListener('dragover', (e) => { if (hasFiles(e)) e.preventDefault(); }, sig);
+      modalEl.addEventListener('dragleave', () => { depth = Math.max(0, depth - 1); if (!depth) modalEl.classList.remove('tf-over'); }, sig);
+      modalEl.addEventListener('drop', (e) => { if (!hasFiles(e)) return; e.preventDefault(); depth = 0; modalEl.classList.remove('tf-over'); add(Array.from(e.dataTransfer.files || [])); }, sig);
       form.addEventListener('paste', (e) => {
         const cd = e.clipboardData; if (!cd) return;
         const files = Array.from(cd.files || []);
@@ -342,9 +346,10 @@
         const inField = e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName);
         if (inField && (cd.getData('text/plain') || '').trim()) return; // text wins inside a field
         e.preventDefault(); add(files);
-      });
+      }, sig);
     }
     if (task.id) off = store.on(COLL, draw);
+    form._tfUnbind = () => { ac.abort(); if (off) off(); off = null; form._tfUnbind = null; };
     draw();
   }
   /** New task: upload the queued files once the task has an id. */
