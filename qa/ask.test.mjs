@@ -76,7 +76,7 @@ test('get returns long text; unknown and hidden collections are refused', async 
 
 test('cleanAnswer keeps only sources the model read and renumbers markers', () => {
   const seen = new Map([['tasks/t1', { coll: 'tasks', row: rows.tasks[0] }], ['crm_accounts/acc1', { coll: 'crm_accounts', row: rows.crm_accounts[0] }]]);
-  const out = A.cleanAnswer({ text: 'Call is overdue [1]. Invented thing [2]. Account [3] \u2014 trading.', sources: [{ collection: 'tasks', id: 't1' }, { collection: 'tasks', id: 'ghost' }, { collection: 'crm_accounts', id: 'acc1' }], found: true }, seen);
+  const out = A.cleanAnswer({ text: 'Call is overdue [1]. Invented thing [2]. Account [3] — trading.', sources: [{ collection: 'tasks', id: 't1' }, { collection: 'tasks', id: 'ghost' }, { collection: 'crm_accounts', id: 'acc1' }], found: true }, seen);
   assert.equal(out.text, 'Call is overdue [1]. Invented thing. Account [2], trading.');
   assert.deepEqual(out.sources.map((s) => s.id), ['t1', 'acc1']);
   assert.equal(out.sources[1].href, 'crm/acc1');
@@ -144,4 +144,14 @@ test('plain search (no AI) returns links', async () => {
 test('terms drops question words and Korean particles', () => {
   assert.deepEqual(A.terms('What did we decide about Seolleung?'), ['decide', 'seolleung']);
   assert.deepEqual(A.terms('연세아우어에서 주문'), ['연세아우어', '주문']);
+});
+
+test('the assistant runs on Sonnet 5.5 unless Settings name another model', async () => {
+  const models = [];
+  const chat = async (o) => { models.push(o.model); return { content: [use('m', 'answer', { text: 'Done.', sources: [], found: false })], stop_reason: 'tool_use', usage }; };
+  const db = fakeDb();
+  await ask({ db, chat, load, asker: { id: 'jack', isAdmin: false }, question: 'hi', lang: 'en', now: NOW });
+  assert.equal(models[0], 'claude-sonnet-5-5');
+  assert.equal(db.store.ai_runs[0].model, 'claude-sonnet-5-5');
+  assert.ok(db.store.ai_runs[0].costUsd > 0, 'Sonnet price is known');
 });

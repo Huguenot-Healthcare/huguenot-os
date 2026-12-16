@@ -19,6 +19,10 @@ export type ChatFn = (o: { system: string; tools: any[]; messages: any[]; model:
 
 export const MAX_ROUNDS = 6;
 export const DAILY_LIMIT = 60; // questions per person per Korean day
+/** The assistant runs on Sonnet 5.5: better at turning a request into the right task or project.
+    Background jobs (meeting notes, briefing) stay on Haiku through settings.model.
+    ai_settings.main.askModel overrides this. */
+export const ASK_MODEL = 'claude-sonnet-5-5';
 const PRICE: Record<string, { in: number; out: number }> = { 'claude-haiku-5-5': { in: 0.1, out: 0.5 }, 'claude-sonnet-5-5': { in: 2, out: 10 } };
 
 /** USD for one turn, cache writes at 1.25x and cache reads at 0.1x the input price. */
@@ -72,7 +76,7 @@ export async function ask(o: AskIn): Promise<AskOut> {
   const soul = P.soulFor((priv as any).soul, mePerson, lang);
   const persona = P.personaBlock({ soul, memories });
 
-  const model = s.model || 'claude-haiku-5-5';
+  const model = (s as any).askModel || ASK_MODEL;
   const request = o.request ? { fromName: names.people[o.request.from] || o.request.from, text: String(o.request.text || '') } : null;
   const messages: any[] = [{ role: 'user', content: userMessage(A.askContext({ now, asker: o.asker.id, isAdmin: o.asker.isAdmin, people, projects, goals, history: request ? [] : o.history, question, lang, persona, request })) }];
   const runId = 'run_' + uid();
