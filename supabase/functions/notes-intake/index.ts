@@ -64,7 +64,7 @@ async function intake(b: Row, now: Date) {
 
   const s = settingsOf(await db.get('ai_settings', 'main'));
   if (!s.enabled || !(b.source === 'email' ? s.intakeEmail : s.intakeDrive)) return done('skipped', { reason: 'off' });
-  if (b.source === 'email' && !senderVerified(b.authResults)) return done('skipped', { reason: 'unverified' });
+  if (b.source === 'email' && !senderVerified(b.authResults, email)) return done('skipped', { reason: 'unverified' });
   const team = await members();
   let person = personForEmail(email, team, peopleOf(await db.list('people')));
   // Drive: a file the company account owns (made or uploaded there) has no member as owner. Only people the

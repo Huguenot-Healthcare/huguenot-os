@@ -20,6 +20,13 @@ export function atMs(date, time) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '') || !/^\d{2}:\d{2}$/.test(time || '')) return NaN;
   return Date.parse(date + 'T' + time + ':00+09:00');
 }
+/** The time for a reminder that named a day but no time: 09:00, or for today once 09:00 has passed, the next
+    full hour (23:59 late at night), so it does not fire straight away as missed. */
+export function defaultTime(date, now = new Date()) {
+  const n = kstParts(now);
+  if (date !== n.date || n.h < 9) return '09:00';
+  return n.h < 23 ? pad(n.h + 1) + ':00' : '23:59';
+}
 export function addDays(date, n) { const t = new Date(date + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); }
 /** KST day + time n minutes from d. */
 export function plusMinutes(d, n) { const p = kstParts(new Date(d.getTime() + n * 60e3)); return { date: p.date, time: p.time }; }
@@ -124,6 +131,7 @@ export function parseWhen(text, now = new Date()) {
   let time = pad(hh) + ':' + pad(mm);
   if (!date) { date = n.date; if (atMs(date, time) <= now.getTime()) date = addDays(date, 1); }
   else if (!dayExplicit && !rel && atMs(date, time) <= now.getTime()) date = addDays(date, 1);
+  if (!explicitTime) time = defaultTime(date, now);
   return { date, time, title: cleanTitle(s), matched: true, explicitTime };
 }
 

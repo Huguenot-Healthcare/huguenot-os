@@ -128,10 +128,20 @@ export function personForEmail(email: string, members: { email: string; person_i
   const p = people.find((x) => String(x.email || '').trim().toLowerCase() === e);
   return p ? p.id : '';
 }
-/** Gmail's Authentication-Results header: the sender must pass DKIM or SPF. */
-export function senderVerified(authResults: string): boolean {
+/** Gmail's Authentication-Results header must prove the From address: DMARC passed for the From domain, or
+    DKIM or SPF passed for that same domain. A pass for some other domain is not enough: anyone can send from
+    their own domain (whose SPF passes) with a forged From: of a team member. */
+export function senderVerified(authResults: string, fromEmail = ''): boolean {
   const a = String(authResults || '').toLowerCase();
-  return /\bdkim=pass\b/.test(a) || /\bspf=pass\b/.test(a);
+  const dom = String(fromEmail || '').toLowerCase().split('@')[1] || '';
+  const same = (d: string) => !!dom && !!d && (d === dom || d.endsWith('.' + dom) || dom.endsWith('.' + d));
+  const parts = a.split(';');
+  for (const p of parts) {
+    if (/\bdmarc=pass\b/.test(p)) { const m = p.match(/header\.from=([^\s;]+)/); if (!dom || (m && same(m[1]))) return true; }
+    if (/\bdkim=pass\b/.test(p)) { const m = p.match(/header\.(?:i|d)=@?([^\s;]+)/); if (m && same(m[1].replace(/^.*@/, ''))) return true; }
+    if (/\bspf=pass\b/.test(p)) { const m = p.match(/smtp\.mailfrom=(?:[^\s;@]*@)?([^\s;]+)/); if (m && same(m[1])) return true; }
+  }
+  return false;
 }
 export function emailOf(from: string): string {
   const m = String(from || '').match(/<([^>]+)>/); return (m ? m[1] : String(from || '')).trim().toLowerCase();

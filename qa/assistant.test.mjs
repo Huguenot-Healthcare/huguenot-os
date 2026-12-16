@@ -130,3 +130,14 @@ test('a plain-text reply is sent back once for the answer tool, so the task card
   assert.equal(calls.length, 2); assert.deepEqual(calls[1], ['answer']);
   assert.equal(out.proposals.length, 1); assert.equal(out.proposals[0].kind, 'task'); assert.equal(out.proposals[0].title, 'Call Dr. Kim');
 });
+
+test('a reminder for today with no time is set for the next full hour, not a 09:00 already past', async () => {
+  const { cleanProposals } = await import('../supabase/functions/_shared/assistant.js');
+  const names = { people: { jack: 'Jack' }, projects: {}, accounts: {}, channels: {}, goals: {} };
+  const ctx = (iso) => ({ names, seen: new Map(), asker: 'jack', today: '2026-12-09', now: new Date(iso), memories: [] });
+  const r = (iso, p) => cleanProposals([Object.assign({ kind: 'reminder', title: 'Send the invoice' }, p)], ctx(iso))[0];
+  assert.equal(r('2026-12-09T05:20:00Z', { due: '2026-12-09' }).time, '15:00');
+  assert.equal(r('2026-12-08T22:00:00Z', { due: '2026-12-09' }).time, '09:00');
+  assert.equal(r('2026-12-09T05:20:00Z', { due: '2026-12-11' }).time, '09:00');
+  assert.equal(r('2026-12-09T05:20:00Z', { due: '2026-12-09', time: '16:30' }).time, '16:30');
+});

@@ -35,6 +35,10 @@
   const aName = () => (A() ? A().soul().name : tr('Ari', '아리'));
   const face = (n) => (A() ? A().mono(n) : '');
   const REMIND_RE = /\b(remind|reminder)\b|알려\s?줘|알려\s?주세요|알림|리마인드|상기시켜/i;
+  // Questions and changes about reminders ("Did I set a reminder for 3 PM?", "오후 3시 알림 뭐 있어?", "Cancel my 4 PM
+  // reminder") go to the assistant; only a request to set one is read here.
+  const REMIND_ASK_RE = /\?|^\s*(did|do|does|what|when|which|is|are|any|show|list|cancel|delete|remove|change|move|stop|snooze|clear)\b|\b(my|the|all)\s+(\d{1,2}(:\d{2})?\s*(am|pm)\s+)?reminders?\b|뭐|무슨|몇|있어|있나|있니|있는지|있었|취소|삭제|지워|없애|바꿔|변경|미뤄|확인/i;
+  const isRemindRequest = (q) => REMIND_RE.test(q) && !REMIND_ASK_RE.test(q);
   let M = null; let loading = null;
   function tools() {
     if (M) return Promise.resolve(M);
@@ -288,7 +292,7 @@ body.ask-open .toasts{right:440px}
   }
   /** "Remind me at 3 PM to …" is read here by when.js: always when the time is clear, and for any reminder when AI is off. */
   async function localReminder(q, strict) {
-    if (!REMIND_RE.test(q) || !RM()) return null;
+    if (!isRemindRequest(q) || !RM()) return null;
     const W = await RM().when(); const p = W && W.parseWhen(q);
     if (!p || !p.title || (strict && (!p.explicitTime || p.title.length < 2))) return null;
     return { text: tr('Got it.', '알겠습니다.'), found: true, sources: [], proposals: [{ kind: 'reminder', title: p.title, due: p.date, time: p.time, id: 'p1' }] };

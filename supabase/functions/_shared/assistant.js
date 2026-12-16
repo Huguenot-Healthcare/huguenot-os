@@ -160,6 +160,13 @@ export function cleanProposals(raw, ctx) {
   const list = Array.isArray(raw) ? raw : [];
   const N = Object.assign({ people: {}, projects: {}, accounts: {}, goals: {} }, ctx.names || {});
   const seen = ctx.seen || new Map(); const me = ctx.asker; const today = ctx.today || '';
+  // A reminder for a day with no time: 09:00, or for today once 09:00 has passed, the next full hour (KST), so it
+  // does not fire at once as missed. Same rule as defaultTime in when.js; this file has no imports.
+  const noTime = (due) => {
+    if (due !== today || !ctx.now) return '09:00';
+    const k = new Date(ctx.now.getTime() + 9 * 3600e3), h = k.getUTCHours();
+    return h < 9 ? '09:00' : h < 23 ? String(h + 1).padStart(2, '0') + ':00' : '23:59';
+  };
   // An id from the lists, or (models sometimes do this) the exact name of one.
   const pick = (map, v) => { if (typeof v !== 'string' || !v.trim()) return ''; v = v.trim(); if (map[v]) return v; const low = v.toLowerCase(); return Object.keys(map).find((k) => String(map[k]).toLowerCase() === low) || ''; };
   const out = [];
@@ -181,7 +188,7 @@ export function cleanProposals(raw, ctx) {
         parentId: pick(N.projects, p.parent_id), goalId: pick(N.goals, p.goal_id), tasks };
     } else if (p.kind === 'reminder') {
       const title = str(p.title || p.text, 140); const due = day(p.due); if (!title || !due) continue;
-      const time = typeof p.time === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(p.time.trim()) ? p.time.trim() : '09:00';
+      const time = typeof p.time === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(p.time.trim()) ? p.time.trim() : noTime(due);
       c = { kind: 'reminder', title, due, time };
       const hit = p.task_id && seen.get('tasks/' + p.task_id); if (hit) c.taskId = hit.row.id;
     } else if (p.kind === 'task_update') {

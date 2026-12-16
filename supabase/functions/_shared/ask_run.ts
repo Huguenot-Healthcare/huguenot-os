@@ -118,7 +118,7 @@ export async function ask(o: AskIn): Promise<AskOut> {
     if (!final) throw new AiError('no_answer', 'The AI could not finish an answer. Try asking more simply.', 502);
     const out = A.cleanAnswer(final, seen);
     if (!out.text) throw new AiError('no_answer', 'The AI returned an empty answer. Try again.', 502);
-    const proposals = request ? [] : P.cleanProposals(final.proposals, { names, seen, asker: o.asker.id, today: day, memories });
+    const proposals = request ? [] : P.cleanProposals(final.proposals, { names, seen, asker: o.asker.id, today: day, now, memories });
     Object.assign(run, { ok: true, found: out.found, sources: out.sources.length, dropped: out.dropped, proposals: proposals.map((p: any) => p.kind), memories: memories.length, ms: Date.now() - t0 });
     await o.db.put('ai_runs', run);
     await budgetAlert(o.db, s, spendBefore + run.costUsd, now);

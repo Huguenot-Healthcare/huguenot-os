@@ -60,7 +60,15 @@ test('dates: invalid dropped, weekends move to Monday', () => {
   assert.equal(core.toWeekday('2026-12-12'), '2026-12-14'); assert.equal(core.toWeekday('2026-12-13'), '2026-12-14'); assert.equal(core.toWeekday('2026-12-15'), '2026-12-15');
 });
 test('sender checks', () => {
-  assert.ok(core.senderVerified('mx.google.com; dkim=pass header.i=@gmail.com; spf=pass'));
+  assert.ok(core.senderVerified('mx.google.com; dkim=pass header.i=@gmail.com; spf=pass', 'gs@gmail.com'));
+  const GMAIL = 'mx.google.com; dkim=pass header.i=@gmail.com header.s=20230601 header.b=abc; spf=pass (google.com: domain of gs@gmail.com designates 1.2.3.4 as permitted sender) smtp.mailfrom=gs@gmail.com; dmarc=pass (p=NONE sp=QUARANTINE dis=NONE) header.from=gmail.com';
+  assert.ok(core.senderVerified(GMAIL, 'gs@gmail.com'));
+  // An outsider's own domain passes, but the From: is a forged team address: refused.
+  const FORGED = 'mx.google.com; dkim=pass header.i=@evil.example header.s=s1; spf=pass (google.com: domain of x@evil.example designates 5.6.7.8 as permitted sender) smtp.mailfrom=x@evil.example; dmarc=fail (p=NONE sp=QUARANTINE dis=NONE) header.from=gmail.com';
+  assert.ok(!core.senderVerified(FORGED, 'gs@gmail.com'));
+  assert.ok(core.senderVerified('mx.google.com; dkim=pass header.i=@huguenot.co.kr header.s=google', 'jack@huguenot.co.kr'));
+  assert.ok(core.senderVerified('mx.google.com; dmarc=pass (p=QUARANTINE) header.from=huguenot.co.kr', 'jack@huguenot.co.kr'));
+  assert.ok(!core.senderVerified('mx.google.com; dkim=pass header.i=@gmail.com; spf=pass', ''), 'no From address: only DMARC counts');
   assert.ok(!core.senderVerified('mx.google.com; dkim=fail; spf=softfail'));
   assert.ok(!core.senderVerified(''));
   assert.equal(core.emailOf('Gwangsu Cho <GS@Example.com>'), 'gs@example.com');

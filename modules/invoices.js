@@ -22,7 +22,9 @@
   let ui, store, people;
   const esc = (s) => (ui && ui.esc ? ui.esc(s) : String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
   const krw = (n) => (n == null || n === '' || isNaN(n) ? '–' : '₩' + Math.round(Number(n)).toLocaleString('ko-KR'));
-  const today = () => new Date().toISOString().slice(0, 10);
+// Local date, as the rest of the app uses (ui.today). toISOString() would give the UTC date, a day behind before 09:00 KST.
+  const localDay = (t) => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const today = () => localDay(Date.now());
   const num = (v) => { if (v == null || v === '') return null; const n = Number(String(v).replace(/[₩,\s원]/g, '')); return isNaN(n) ? null : n; };
   const addDays = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
   const days = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 86400000);

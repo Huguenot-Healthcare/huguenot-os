@@ -1,7 +1,7 @@
 // Tests for reminder times (supabase/functions/_shared/when.js). Run: node qa/when.test.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { parseWhen, atMs, whenLabel, kstParts } from '../supabase/functions/_shared/when.js';
+import { parseWhen, atMs, whenLabel, kstParts, defaultTime } from '../supabase/functions/_shared/when.js';
 
 // Wednesday 9 Dec 2026, 10:18 KST
 const NOW = new Date('2026-12-09T01:18:00Z');
@@ -50,4 +50,17 @@ test('explicitTime is false when only a day was named', () => {
   assert.equal(parseWhen('remind me Friday to call', NOW).explicitTime, false);
   assert.equal(parseWhen('remind me at 3 to call', NOW).explicitTime, true);
   assert.equal(parseWhen('30분 뒤 알려 줘', NOW).explicitTime, true);
+});
+
+test('a day with no time: 09:00, or the next full hour once 09:00 has passed today', () => {
+  const at = (iso) => new Date(iso);
+  // 14:20 KST: "today" with no time is 15:00, not a 09:00 that already passed
+  assert.deepEqual(parseWhen('remind me today to send the invoice', at('2026-12-09T05:20:00Z')).time, '15:00');
+  assert.deepEqual(parseWhen('오늘 송장 보내라고 알려 줘', at('2026-12-09T05:20:00Z')).time, '15:00');
+  // 07:00 KST: still 09:00 today
+  assert.deepEqual(parseWhen('remind me today to send the invoice', at('2026-12-08T22:00:00Z')).time, '09:00');
+  // another day stays 09:00
+  assert.deepEqual(parseWhen('remind me Friday to call', at('2026-12-09T05:20:00Z')).time, '09:00');
+  // late at night
+  assert.equal(defaultTime('2026-12-09', at('2026-12-09T14:30:00Z')), '23:59');
 });
