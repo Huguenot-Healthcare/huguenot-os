@@ -79,9 +79,18 @@
         m.actions = Array.from(box.querySelectorAll('[data-a]')).map((r) => { const a = { id: r.dataset.a }; r.querySelectorAll('[data-af]').forEach((i) => (a[i.dataset.af] = i.value)); const prev = (old.actions || []).find((x) => x.id === a.id); if (prev && prev.taskId) a.taskId = prev.taskId; return a; });
         return m;
       }
-      function save() { const m = collect(); if (!m) return; dirty = false; store.put('meetings', m); const s = el.querySelector('#saved'); if (s) s.textContent = 'Saved just now'; }
+      // Only the fields changed since the form was drawn are saved, so two people writing in the same meeting
+      // keep each other's work (a teammate's agenda edit is not overwritten by your stale copy of it).
+      let base = null;
+      function save() {
+        const m = collect(); if (!m) return; dirty = false;
+        const ch = ui.changes(base, m); base = m;
+        if (Object.keys(ch).length) store.put('meetings', Object.assign({ id: m.id }, ch));
+        const s = el.querySelector('#saved'); if (s) s.textContent = 'Saved just now';
+      }
       function bindDoc() {
         const box = el.querySelector('.mtg-doc'); if (!box) return;
+        base = collect();
         box.addEventListener('input', () => { dirty = true; const s = el.querySelector('#saved'); if (s) s.textContent = 'Saving…'; clearTimeout(saveT); saveT = setTimeout(save, 800); });
         box.addEventListener('change', () => { clearTimeout(saveT); save(); });
         const bindRm = () => box.querySelectorAll('[data-rm]').forEach((b) => (b.onclick = () => { b.closest('.mtg-act').remove(); save(); }));

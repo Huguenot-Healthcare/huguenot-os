@@ -195,7 +195,19 @@
           <div class="doc-page">${state.edit ? `<input type="text" id="tt" value="${e(d.title)}" style="font-size:20px;font-weight:700;margin-bottom:10px"><textarea id="bd" placeholder="Write in Markdown: # heading, **bold**, - list, - [ ] checklist">${e(d.body || '')}</textarea><div class="small muted" id="st" style="margin-top:6px">Changes save as you type.</div>` : `<div class="body">${ui.md(d.body || '') || '<span class="muted">Empty page.</span>'}</div>`}</div>`;
         el.querySelector('#back').onclick = (ev) => { ev.preventDefault(); state.open = null; history.replaceState(null, '', '#docs'); draw(); };
         if (state.edit) {
-          let t = 0; const save = () => { store.put('docs', { id: d.id, title: el.querySelector('#tt').value.trim() || 'Untitled', body: el.querySelector('#bd').value }); const s = el.querySelector('#st'); if (s) s.textContent = 'Saved'; };
+          // Save only what changed since editing began. If a teammate changed the same text meanwhile, say so
+          // instead of overwriting their version without a word.
+          let t = 0, base = { title: d.title, body: d.body || '' }, warned = false;
+          const save = () => {
+            const next = { title: el.querySelector('#tt').value.trim() || 'Untitled', body: el.querySelector('#bd').value };
+            const ch = ui.changes(base, next); const s = el.querySelector('#st');
+            if (!Object.keys(ch).length) { if (s) s.textContent = 'Saved'; return; }
+            const cur = store.get('docs', d.id) || {};
+            const clash = Object.keys(ch).some((k) => (cur[k] || '') !== (base[k] || ''));
+            store.put('docs', Object.assign({ id: d.id }, ch)); base = next;
+            if (clash && !warned) { warned = true; ui.toast('A teammate also edited this page while you were writing. Your version is saved; ask them to check their part.', 'bad'); }
+            if (s) s.textContent = 'Saved';
+          };
           el.querySelectorAll('#tt,#bd').forEach((i) => (i.oninput = () => { el.querySelector('#st').textContent = 'Saving…'; clearTimeout(t); t = setTimeout(save, 600); }));
           el.querySelector('#done').onclick = () => { clearTimeout(t); save(); state.edit = false; page(); };
           el.querySelector('#bd').focus();

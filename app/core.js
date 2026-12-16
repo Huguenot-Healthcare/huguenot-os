@@ -494,15 +494,18 @@
       onSave(form) {
         const d = formData(form); const c = d._comment; delete d._comment;
         if (!editable) {
-          if (c) { store.put('tasks', { id: t.id, comments: (t.comments || []).concat([{ by: me(), at: new Date().toISOString(), text: c }]) }); toast('Comment added'); }
+          if (c) { const cur = store.get('tasks', t.id) || t; store.put('tasks', { id: t.id, comments: (cur.comments || []).concat([{ by: me(), at: new Date().toISOString(), text: c }]) }); toast('Comment added'); }
           return;
         }
         if (!d.title) return false;
         const tn = normTime(d); if (tn === false) return false;
         // Re-picking the person already asked keeps the request as it is.
         if (t.proposedAssignee && d.assignee === t.proposedAssignee) d.assignee = t.assignee || '';
-        const row = Object.assign({}, t, d);
-        if (c) row.comments = (t.comments || []).concat([{ by: me(), at: new Date().toISOString(), text: c }]);
+        // An existing task saves only the fields changed in this form, on top of the latest copy, so a teammate's
+        // comment or status change made while the form was open is not lost.
+        const cur = (t.id && store.get('tasks', t.id)) || t;
+        const row = t.id ? Object.assign({ id: t.id }, changes(t, d)) : Object.assign({}, t, d);
+        if (c) row.comments = (cur.comments || []).concat([{ by: me(), at: new Date().toISOString(), text: c }]);
         if (d.status === 'done' && t.status !== 'done') row.doneAt = new Date().toISOString();
         if (!t.id) row.createdBy = me();
         const saved = store.put('tasks', row);
@@ -647,7 +650,7 @@
   const PROPOSAL_KEYS = ['assignee', 'proposedAssignee', 'proposedBy', 'proposedAt'];
   const NO_STAMP = ['notifications', 'activity', 'people', 'teams', 'ai_suggestions', 'ai_runs', 'ai_settings', 'ai_intake', 'insights', 'ai_briefings', 'asst_requests', 'reminders', 'push_prefs'];
   // Company goals, the roles chart and AI settings are set by admins; everyone reads them.
-  const ADMIN_ONLY = /^(goals|roles_.*|ai_runs|ai_settings|ai_intake)$/;
+  const ADMIN_ONLY = /^(goals|roles_.*|ai_runs|ai_settings|ai_intake|pb_templates|pb_settings)$/;
   // AI suggestions (modules/ai.js) come only from the server; the person one is for may record their answer.
   const AI_REVIEW_KEYS = ['status', 'reviewedBy', 'reviewedAt', 'reason', 'result'];
   // OS Insights (modules/insights.js) come only from the server; a person one is for may snooze, dismiss or
@@ -696,6 +699,14 @@
     const ks = new Set(Object.keys(a || {}).concat(Object.keys(b || {})));
     return Array.from(ks).filter((k) => k !== 'updatedAt' && JSON.stringify((a || {})[k]) !== JSON.stringify((b || {})[k]));
   }
+  /** The fields of next that differ from base, for saving a form: send only what this person changed, so a
+      teammate's edit to another field made while the form was open is kept. Empty, null and missing are the same. */
+  function changes(base, next) {
+    const norm = (v) => (v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v));
+    const out = {};
+    Object.keys(next || {}).forEach((k) => { if (norm((base || {})[k]) !== norm(next[k])) out[k] = next[k]; });
+    return out;
+  }
   const ASK_ANSWER_KEYS = ['status', 'answer', 'answeredAt', 'taskId', 'seenByFrom'];
   function blockedReason(coll, old, row) {
     if (isAdmin()) return '';
@@ -710,6 +721,7 @@
     if (coll === 'insights') return old && (old.to || []).includes(me()) && JSON.stringify(next.to) === JSON.stringify(old.to) && changedKeys(old, next).every((k) => INSIGHT_KEYS.includes(k)) && INSIGHT_KEYS.every((k) => sameButMine(old[k], next[k])) ? '' : 'Only the people an insight is for can snooze or dismiss it, each for themselves.';
     if (coll === 'ai_briefings') return old && old.to === me() && next.to === me() && changedKeys(old, next).every((k) => k === 'rating') ? '' : 'Briefings are written by the OS. You can rate yours.';
     if (ADMIN_ONLY.test(coll) && /^ai_/.test(coll)) return 'Only admins change AI settings.';
+    if (coll === 'pb_templates' || coll === 'pb_settings') return 'Only admins change checklists and stand-ins.';
     // Reminders (modules/reminders.js) are private: only their person adds, changes or deletes them.
     if (coll === 'reminders') return next.person === me() && (!old || old.person === me()) ? '' : 'Reminders are private to their person.';
     // Assistant requests (modules/assistant.js): sent in your own name to someone else; only they answer, only you withdraw.
@@ -1022,8 +1034,19 @@ fieldset:disabled input,fieldset:disabled select,fieldset:disabled textarea{back
   // ---------------------------------------------------------------- helpers for modules
   /** Render fn into el now and whenever any of colls change. Returns unmount. */
   function live(el, colls, fn) {
-    let raf = 0;
-    const run = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { if (el.isConnected) fn(); }); };
+    let raf = 0, waiting = null;
+    // A teammate's change redraws the page, which would clear what this person is typing (a quick-add box, a
+    // comment). While a text field on the page has focus and text, wait until it loses focus.
+    const typing = () => { const a = document.activeElement; return a && el.contains(a) && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && /^(text|search|email|url|tel|number|)$/.test(a.type || ''))) && a.value ? a : null; };
+    const run = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        if (!el.isConnected) return;
+        const a = typing();
+        if (a) { if (waiting !== a) { waiting = a; a.addEventListener('blur', () => { waiting = null; setTimeout(run, 250); }, { once: true }); /* after a click on Add lands */ } return; }
+        fn();
+      });
+    };
     fn();
     const offs = colls.map((c) => store.on(c, run));
     return () => offs.forEach((o) => o());
@@ -1057,7 +1080,7 @@ fieldset:disabled input,fieldset:disabled select,fieldset:disabled textarea{back
 
   /** Inline bilingual text for sentences built from data: tr('3 open', '진행 3'). */
   function tr(en, ko) { return window.HHOS_I18N && window.HHOS_I18N.lang === 'ko' && ko != null ? ko : en; }
-  const ui = { points: POINTS, sprints: SPRINTS, taskWeight, personColor, esc, uid, today, ymd, parseDay, addDays, daysBetween, fmtDate, relDay, timeAgo, krw, safeUrl, icon, toast, modal, formData, confirmBtn, addTask, taskModal, taskEdit, taskView, taskRow, bindTaskRows, showDone, doneToggle, bindDoneToggle, recentDone, taskTime, timeRange, fmtDur, toMin, fromMin, reschedule, toastUndo, statusPill, dueHtml, avatar, personName, personOptions, live, md, copyText, download, STATUSES, PRIOS, go,
+  const ui = { changes, points: POINTS, sprints: SPRINTS, taskWeight, personColor, esc, uid, today, ymd, parseDay, addDays, daysBetween, fmtDate, relDay, timeAgo, krw, safeUrl, icon, toast, modal, formData, confirmBtn, addTask, taskModal, taskEdit, taskView, taskRow, bindTaskRows, showDone, doneToggle, bindDoneToggle, recentDone, taskTime, timeRange, fmtDur, toMin, fromMin, reschedule, toastUndo, statusPill, dueHtml, avatar, personName, personOptions, live, md, copyText, download, STATUSES, PRIOS, go,
     /** canEdit(row[, coll]): may the signed-in person change this row? */
     canEdit: (row, coll) => (coll ? canChange(coll, row) : canEdit(row)), tr, ownersOf, ownerText, notify, activityFeed, openLink, mentions, mentionHtml, mentionPicker, teamOf: (coll, row) => teams.of(coll, row), teamPill: (id) => teams.pill(id) };
 

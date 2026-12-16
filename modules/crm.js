@@ -75,7 +75,9 @@
   let ui, store, people;
   const esc = (s) => (ui && ui.esc ? ui.esc(s) : String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
   const krw = (n) => (n == null || n === '' || isNaN(n) ? '' : ui && ui.krw ? ui.krw(Number(n)) : '₩' + Math.round(n).toLocaleString('ko-KR'));
-  const today = () => new Date().toISOString().slice(0, 10);
+// Local date, as the rest of the app uses (ui.today). toISOString() would give the UTC date, a day behind before 09:00 KST.
+  const localDay = (t) => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const today = () => localDay(Date.now());
   const num = (v) => { if (v == null || v === '') return null; const n = Number(String(v).replace(/[₩,\s]/g, '')); return isNaN(n) ? null : n; };
   const personName = (id) => { const p = people.find((x) => x.id === id); return p ? (p.ko || p.name) : id || ''; };
   const tr = (en, k) => (window.HHOS_I18N && window.HHOS_I18N.lang === 'ko' && k != null ? k : en);
@@ -464,7 +466,7 @@
       body.appendChild(k);
 
       // 3 · next actions that need doing now: overdue and due this week
-      const wk = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
+      const wk = localDay(Date.now() + 7 * 864e5);
       const due = accs.filter((a) => mineF(a) && a.nextAction && !nextState(a).done && a.nextDue && a.nextDue <= wk && !(E(a).st || {}).lost).sort((x, y) => x.nextDue.localeCompare(y.nextDue));
       if (due.length) {
         const nx = document.createElement('div'); nx.className = 'crm-due';
@@ -949,7 +951,8 @@
         a.name = name; a.expMonthly = num(fd.get('expMonthly')); a.actualMonthly = num(fd.get('actualMonthly'));
         if (a.pipeline && PIPELINES[a.pipeline] && !PIPELINES[a.pipeline].stages.some((s) => s.id === a.stage)) a.stage = PIPELINES[a.pipeline].stages[0].id;
         if (!a.pipeline) a.stage = '';
-        const saved = store.put('crm_accounts', a);
+        // Save only the fields this form changed, so a teammate's next action or stage change made meanwhile is kept.
+        const saved = store.put('crm_accounts', id ? Object.assign({ id }, ui.changes(before, a)) : a);
         if (!id) logActivity({ accountId: saved.id, type: 'note', by: a.owner, text: 'Account created' });
         else if (prevStage !== a.stage || prevPipe !== a.pipeline) logActivity({ accountId: saved.id, type: 'stage', by: a.owner, text: `Stage: ${prevStage || '–'} → ${(stageOf(a) || {}).label || a.stage || '–'}` });
         let note = '';

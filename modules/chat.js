@@ -916,7 +916,8 @@ body.has-ask-fab .chat.th-on .room>.room-cmp{padding-right:14px}
             if (isNew && f.querySelector('[name=vis]:checked').value === 'private') {
               d.private = true; d.members = [me()].concat(Array.from(f.querySelectorAll('[name=members]:checked')).map((x) => x.value).filter((p) => p !== me()));
             }
-            const s = store.put('chat_channels', Object.assign({}, c, d));
+            // An existing channel saves only its name and topic, so a member invited while this was open stays.
+            const s = store.put('chat_channels', isNew ? Object.assign({}, c, d) : Object.assign({ id: c.id }, d));
             if (!store.get('chat_channels', s.id)) return false;
             if (isNew && d.private) d.members.forEach((pid) => invited(s, pid));
             cur = s.id; thread = null; history.replaceState(null, '', '#chat/' + cur); drawAll();
