@@ -76,7 +76,7 @@ test('get returns long text; unknown and hidden collections are refused', async 
 
 test('cleanAnswer keeps only sources the model read and renumbers markers', () => {
   const seen = new Map([['tasks/t1', { coll: 'tasks', row: rows.tasks[0] }], ['crm_accounts/acc1', { coll: 'crm_accounts', row: rows.crm_accounts[0] }]]);
-  const out = A.cleanAnswer({ text: 'Call is overdue [1]. Invented thing [2]. Account [3] — trading.', sources: [{ collection: 'tasks', id: 't1' }, { collection: 'tasks', id: 'ghost' }, { collection: 'crm_accounts', id: 'acc1' }], found: true }, seen);
+  const out = A.cleanAnswer({ text: 'Call is overdue [1]. Invented thing [2]. Account [3] ' + String.fromCharCode(0x2014) + ' trading.', sources: [{ collection: 'tasks', id: 't1' }, { collection: 'tasks', id: 'ghost' }, { collection: 'crm_accounts', id: 'acc1' }], found: true }, seen);
   assert.equal(out.text, 'Call is overdue [1]. Invented thing. Account [2], trading.');
   assert.deepEqual(out.sources.map((s) => s.id), ['t1', 'acc1']);
   assert.equal(out.sources[1].href, 'crm/acc1');
