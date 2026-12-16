@@ -4,6 +4,8 @@ The company operating system for Huguenot Healthcare and Huguenot Equity Partner
 
 Plain HTML, CSS and JavaScript. No build step: Vercel serves the files as they are.
 
+New to this project (or a new Claude session)? Start with [docs/HANDOFF.md](docs/HANDOFF.md): vision, standing rules, hosting, every module, deploy steps and open items.
+
 ## Run it
 
 - **Locally:** `python3 -m http.server 8000` in this folder, then open http://localhost:8000.
